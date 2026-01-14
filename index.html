@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Lotofácil – Sistema de Fechamento</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f4f4;
+    padding: 20px;
+}
+h1 {
+    color: #2c3e50;
+}
+label {
+    display: block;
+    margin-top: 10px;
+}
+input, select, button {
+    padding: 8px;
+    margin-top: 5px;
+}
+button {
+    cursor: pointer;
+}
+textarea {
+    width: 100%;
+    height: 220px;
+    margin-top: 15px;
+}
+#status {
+    margin-top: 10px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Sistema de Fechamento – Lotofácil</h1>
+
+<label>Quantidade de dezenas a fechar:</label>
+<input type="number" id="fixas" value="9" min="1" max="15">
+
+<label>Quantidade máxima de jogos:</label>
+<input type="number" id="limite" value="200">
+
+<label>Modo de geração:</label>
+<select id="modo">
+    <option value="fechamento">Fechamento padrão</option>
+    <option value="surpresinha">Surpresinha</option>
+</select>
+
+<br><br>
+<button onclick="gerar()">Gerar jogos</button>
+<button onclick="exportarCSV()">Exportar CSV</button>
+
+<div id="status"></div>
+
+<textarea id="output" placeholder="Os jogos aparecerão aqui..."></textarea>
+
+<script>
+const universo = Array.from({ length: 25 }, (_, i) => i + 1);
+let jogos = [];
+
+// escolhe aleatoriamente N elementos
+function escolherAleatorio(arr, n) {
+    let copia = [...arr];
+    let res = [];
+    for (let i = 0; i < n; i++) {
+        let idx = Math.floor(Math.random() * copia.length);
+        res.push(copia.splice(idx, 1)[0]);
+    }
+    return res.sort((a, b) => a - b);
+}
+
+function gerar() {
+    jogos = [];
+    const qtdFixas = parseInt(document.getElementById("fixas").value);
+    const limite = parseInt(document.getElementById("limite").value);
+    const modo = document.getElementById("modo").value;
+
+    document.getElementById("output").value = "";
+    document.getElementById("status").innerText = "Gerando jogos...";
+
+    if (modo === "surpresinha") {
+        gerarSurpresinha(limite);
+    } else {
+        gerarFechamento(qtdFixas, limite);
+    }
+
+    document.getElementById("output").value =
+        jogos.map(j => j.join(", ")).join("\n");
+
+    document.getElementById("status").innerText =
+        `Gerados ${jogos.length} jogos (${modo})`;
+}
+
+function gerarSurpresinha(limite) {
+    let conjunto = new Set();
+
+    while (jogos.length < limite) {
+        let jogo = escolherAleatorio(universo, 15);
+        let chave = jogo.join("-");
+        if (!conjunto.has(chave)) {
+            conjunto.add(chave);
+            jogos.push(jogo);
+        }
+    }
+}
+
+function gerarFechamento(qtdFixas, limite) {
+    const fixas = universo.slice(0, qtdFixas); // dezenas iniciais como fixas
+    const restantes = universo.slice(qtdFixas);
+
+    function combinar(inicio, atual) {
+        if (jogos.length >= limite) return;
+
+        if (atual.length === 15) {
+            jogos.push([...atual]);
+            return;
+        }
+
+        for (let i = inicio; i < restantes.length; i++) {
+            atual.push(restantes[i]);
+            combinar(i + 1, atual);
+            atual.pop();
+            if (jogos.length >= limite) return;
+        }
+    }
+
+    combinar(0, [...fixas]);
+}
+
+function exportarCSV() {
+    if (jogos.length === 0) return;
+
+    let csv = jogos.map(j => j.join(";")).join("\n");
+    let blob = new Blob([csv], { type: "text/csv" });
+    let url = URL.createObjectURL(blob);
+
+    let a = document.createElement("a");
+    a.href = url;
+    a.download = "lotofacil_jogos.csv";
+    a.click();
+
+    URL.revokeObjectURL(url);
+}
+</script>
+
+</body>
+</html>
